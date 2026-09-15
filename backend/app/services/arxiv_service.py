@@ -4,17 +4,16 @@ import xml.etree.ElementTree as ET
 
 def search_papers(query: str):
     url = (
-        f"http://export.arxiv.org/api/query"
+        f"https://export.arxiv.org/api/query"
         f"?search_query=all:{query}"
         f"&start=0&max_results=20"
     )
 
-    response = requests.get(url)
+    response = requests.get(url,timeout=30)
     response.raise_for_status()
 
     root = ET.fromstring(response.content)
 
-    papers = []
 
     namespace = {
         "atom": "http://www.w3.org/2005/Atom"

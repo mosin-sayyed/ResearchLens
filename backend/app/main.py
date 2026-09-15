@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from app.services.arxiv_service import search_papers
+from app.services.nlp_service import rank_papers
 
 app=FastAPI(title="ResearchLens API")
 
@@ -9,5 +10,10 @@ def home():
 
 @app.get("/search")
 def search(query:str):
-    return search_papers(query)
+    papers=search_papers(query)
+
+    ranked_papers=rank_papers(query,papers)
+
+    return ranked_papers
+
 
