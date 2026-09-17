@@ -1,19 +1,21 @@
 from fastapi import FastAPI
-from app.services.arxiv_service import search_papers
-from app.services.nlp_service import rank_papers
+from fastapi.middleware.cors import CORSMiddleware
 
-app=FastAPI(title="ResearchLens API")
+from app.routers import papers
+
+app = FastAPI(title="ResearchLens API")
+
+# Allow your frontend (adjust origin once you know where it's served from)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # tighten this before deployment
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(papers.router)
+
 
 @app.get("/")
-def home():
-    return {"Message":"Welcome to reasearchLens API"}
-
-@app.get("/search")
-def search(query:str):
-    papers=search_papers(query)
-
-    ranked_papers=rank_papers(query,papers)
-
-    return ranked_papers
-
-
+def root():
+    return {"status": "ResearchLens API is running"}
