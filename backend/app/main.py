@@ -3,7 +3,13 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.routers import papers
 
+
+from app.database import Base,engine
+from app.models.user import User
+
 app = FastAPI(title="ResearchLens API")
+
+Base.metadata.create_all(bind=engine)
 
 # Allow your frontend (adjust origin once you know where it's served from)
 app.add_middleware(
