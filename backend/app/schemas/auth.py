@@ -5,7 +5,7 @@ from typing import Optional, Annotated
 class UserSignup(BaseModel):
     username:str=Field(...,min_length=3,max_length=50)
     email:Annotated[EmailStr,Field(...,description="Email of the user")]
-    password=Annotated[str,Field(...,min_length=8,max_length=50)]
+    password:Annotated[str,Field(...,min_length=8,max_length=50)]
 
 class UserLogin(BaseModel):
     username:str
