@@ -10,6 +10,6 @@ class Settings:
     SECRET_KEY: str = os.environ.get("SECRET_KEY", "dev-only-change-this-secret-key")
     ALGORITHM: str="HS256"
 
-    ACCESS_TOKEN_EXPIRES_MINUTES=int = 60 * 24 * 7 #7 days
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
 
 settings=Settings()
