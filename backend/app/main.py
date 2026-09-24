@@ -6,6 +6,7 @@ from app.routers import papers, auth
 
 from app.database import Base,engine
 from app.models.user import User
+from app.models.saved_paper import SavedPaper
 
 app = FastAPI(title="ResearchLens API")
 

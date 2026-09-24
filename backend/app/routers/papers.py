@@ -1,9 +1,16 @@
 from typing import List, Optional
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends, status
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from app.services.aggregator import search_all_sources, AVAILABLE_SOURCES
 from app.services.similarity import rank_by_query, find_similar
 from app.schemas.paper import SearchResponse, RecommendRequest
+from app.schemas.saved_paper import SavePaperRequest, SavedPaperOut
+from app.database import get_db
+from app.models.saved_paper import SavedPaper
+from app.models.user import User
+from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
@@ -52,3 +59,72 @@ def related(payload: RecommendRequest):
         "anchor_paper": anchor,
         "results": similar,
     }
+
+
+@router.post("/save", response_model=SavedPaperOut, status_code=status.HTTP_201_CREATED)
+def save_paper(
+    payload: SavePaperRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Save a paper to the logged-in user's list. Requires a valid token."""
+    existing = (
+        db.query(SavedPaper)
+        .filter(SavedPaper.user_id == current_user.id, SavedPaper.external_id == payload.id)
+        .first()
+    )
+    if existing:
+        raise HTTPException(status_code=400, detail="You've already saved this paper.")
+
+    saved = SavedPaper(
+        user_id=current_user.id,
+        external_id=payload.id,
+        source=payload.source,
+        title=payload.title,
+        authors=payload.authors,
+        abstract=payload.abstract,
+        published=payload.published,
+        paper_url=payload.paper_url,
+        pdf_url=payload.pdf_url,
+    )
+    db.add(saved)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=400, detail="You've already saved this paper.")
+    db.refresh(saved)
+    return saved
+
+
+@router.get("/saved", response_model=List[SavedPaperOut])
+def list_saved_papers(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """List everything the logged-in user has saved, most recent first."""
+    return (
+        db.query(SavedPaper)
+        .filter(SavedPaper.user_id == current_user.id)
+        .order_by(SavedPaper.saved_at.desc())
+        .all()
+    )
+
+
+@router.delete("/saved/{saved_id}", status_code=status.HTTP_204_NO_CONTENT)
+def unsave_paper(
+    saved_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Remove a paper from the logged-in user's saved list."""
+    saved = (
+        db.query(SavedPaper)
+        .filter(SavedPaper.id == saved_id, SavedPaper.user_id == current_user.id)
+        .first()
+    )
+    if not saved:
+        raise HTTPException(status_code=404, detail="Saved paper not found.")
+
+    db.delete(saved)
+    db.commit()

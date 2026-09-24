@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -9,8 +9,10 @@ from app.core.security import hash_password, verify_password, create_access_toke
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# tokenUrl points Swagger's "Authorize" button at the login endpoint
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
+# HTTPBearer gives Swagger a simple "paste your token" box in the Authorize
+# dialog — unlike OAuth2PasswordBearer, it doesn't try to POST form-data to
+# a login endpoint itself, which wouldn't match our JSON-based /auth/login.
+bearer_scheme = HTTPBearer()
 
 
 @router.post("/signup", response_model=UserOut, status_code=status.HTTP_201_CREATED)
@@ -38,8 +40,6 @@ def signup(payload: UserSignup, db: Session = Depends(get_db)):
 def login(payload: UserLogin, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == payload.username).first()
 
-    # Same error message whether the username doesn't exist or the password
-    # is wrong — don't reveal which one it was, that's a login-enumeration leak.
     if not user or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect username or password.")
 
@@ -47,7 +47,10 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
     return {"access_token": token, "token_type": "bearer"}
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
     """Dependency for protected routes: require Authorization: Bearer <token>,
     decode it, and load the matching user. Raises 401 on anything wrong."""
     credentials_error = HTTPException(
@@ -56,6 +59,7 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
+    token = credentials.credentials
     payload = decode_access_token(token)
     if payload is None:
         raise credentials_error
