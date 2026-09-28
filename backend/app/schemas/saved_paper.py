@@ -17,7 +17,7 @@ class SavedPaperOut(BaseModel):
     id:int 
     external_id:str
     source:str
-    titel:str
+    title:str
     authors:List[str]
     abstract:str
     published:Optional[str]=None

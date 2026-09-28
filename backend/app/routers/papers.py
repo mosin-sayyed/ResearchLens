@@ -60,7 +60,6 @@ def related(payload: RecommendRequest):
         "results": similar,
     }
 
-
 @router.post("/save", response_model=SavedPaperOut, status_code=status.HTTP_201_CREATED)
 def save_paper(
     payload: SavePaperRequest,
@@ -90,9 +89,10 @@ def save_paper(
     db.add(saved)
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail="You've already saved this paper.")
+        print("[save_paper] IntegrityError:", repr(e.orig))
+        raise HTTPException(status_code=400, detail=f"Database rejected this save: {e.orig}")
     db.refresh(saved)
     return saved
 

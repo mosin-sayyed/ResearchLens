@@ -14,11 +14,14 @@ async function request(path, { method = "GET", body, token } = {}) {
   try {
     data = await response.json();
   } catch {
-    // some responses (like a plain 401) may not have a JSON body
+    // some responses (like a 204 on delete) have no JSON body
   }
 
   if (!response.ok) {
-    const message = data?.detail || `Request failed (${response.status})`;
+    const message =
+      typeof data?.detail === "string"
+        ? data.detail
+        : `Request failed (${response.status})`;
     throw new Error(message);
   }
 
@@ -36,6 +39,13 @@ export const authApi = {
 };
 
 export const papersApi = {
-  search: (query, token) =>
-    request(`/papers/search?q=${encodeURIComponent(query)}`, { token }),
+  search: (query) => request(`/papers/search?q=${encodeURIComponent(query)}`),
+
+  save: (paper, token) =>
+    request("/papers/save", { method: "POST", body: paper, token }),
+
+  saved: (token) => request("/papers/saved", { token }),
+
+  unsave: (savedId, token) =>
+    request(`/papers/saved/${savedId}`, { method: "DELETE", token }),
 };

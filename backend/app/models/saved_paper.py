@@ -16,7 +16,7 @@ class SavedPaper(Base):
     abstract=Column(Text,nullable=False)
     published=Column(String)
     paper_url=Column(String,nullable=False)
-    pdf_url=Column(String,nullable=False)
+    pdf_url=Column(String,nullable=True)
     saved_at=Column(DateTime(timezone=True),server_default=func.now())
     user=relationship("User",backref="saved_papers")
 
