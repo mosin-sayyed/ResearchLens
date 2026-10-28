@@ -20,7 +20,7 @@ def rank_by_query(papers: List[Dict], query: str) -> List[Dict]:
         return papers
 
     corpus = [_paper_text(p) for p in papers]
-    corpus.append(query)  # query goes in as the last "document"
+    corpus.append(query)  
 
     try:
         vectorizer = TfidfVectorizer(stop_words="english")
