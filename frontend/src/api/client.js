@@ -39,7 +39,10 @@ export const authApi = {
 };
 
 export const papersApi = {
-  search: (query) => request(`/papers/search?q=${encodeURIComponent(query)}`),
+  // the token is optional: when sent, the backend remembers the search
+  // so it can be used for recommendations
+  search: (query, token) =>
+    request(`/papers/search?q=${encodeURIComponent(query)}`, { token }),
 
   save: (paper, token) =>
     request("/papers/save", { method: "POST", body: paper, token }),
@@ -48,4 +51,24 @@ export const papersApi = {
 
   unsave: (savedId, token) =>
     request(`/papers/saved/${savedId}`, { method: "DELETE", token }),
+
+    recommendations: (token, refresh = false) =>
+    request(`/papers/recommendations${refresh ? "?refresh=true" : ""}`, { token }),
+
+};
+
+export const adminApi = {
+  stats: (token) => request("/admin/stats", { token }),
+
+  users: (token) => request("/admin/users", { token }),
+
+  setAdmin: (userId, isAdmin, token) =>
+    request(`/admin/users/${userId}/admin`, {
+      method: "PATCH",
+      body: { is_admin: isAdmin },
+      token,
+    }),
+
+  deleteUser: (userId, token) =>
+    request(`/admin/users/${userId}`, { method: "DELETE", token }),
 };

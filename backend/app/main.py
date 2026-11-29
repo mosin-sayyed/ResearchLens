@@ -1,12 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import papers, auth
+from app.routers import papers, auth, admin
 
-
-from app.database import Base,engine
-from app.models.user import User
-from app.models.saved_paper import SavedPaper
+from app.database import Base, engine
+from app.models import user, saved_paper, search_history  # noqa: F401 — import so every model registers with Base before create_all
 
 app = FastAPI(title="ResearchLens API")
 
@@ -20,8 +18,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(papers.router)
 app.include_router(auth.router)
+app.include_router(papers.router)
+app.include_router(admin.router)
 
 
 @app.get("/")

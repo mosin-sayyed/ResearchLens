@@ -16,9 +16,17 @@ export default function Navbar() {
           <NavLink to="/search" className={linkClass}>
             Search
           </NavLink>
+          <NavLink to="/recommendations" className={linkClass}>
+            For you
+          </NavLink>
           <NavLink to="/saved" className={linkClass}>
             Saved
           </NavLink>
+          {user?.is_admin && (
+            <NavLink to="/admin" className={linkClass}>
+              Admin
+            </NavLink>
+          )}
         </nav>
       </div>
 

@@ -18,7 +18,7 @@ export default function SignupPage() {
     setSubmitting(true);
     try {
       await signup(username, email, password);
-      navigate("/search");
+      navigate("/login");
     } catch (err) {
       setError(err.message);
     } finally {

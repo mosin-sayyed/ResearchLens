@@ -41,7 +41,7 @@ export default function SearchPage() {
     setLoading(true);
     setError("");
     try {
-      const data = await papersApi.search(q);
+      const data = await papersApi.search(q, token);
       setResults(data.results);
       setBreakdown(data.source_breakdown);
       setSearchedQuery(q);

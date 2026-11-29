@@ -10,7 +10,7 @@ def search_papers(query: str):
         "max_results": 10,
     }
 
-    response = requests.get(url, params=params, timeout=30)
+    response = requests.get(url, params=params, timeout=(8,20))
     response.raise_for_status()
 
     root = ET.fromstring(response.content)

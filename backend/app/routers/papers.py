@@ -5,12 +5,16 @@ from sqlalchemy.exc import IntegrityError
 
 from app.services.aggregator import search_all_sources, AVAILABLE_SOURCES
 from app.services.similarity import rank_by_query, find_similar
+from app.services.recommender import recommend
 from app.schemas.paper import SearchResponse, RecommendRequest
 from app.schemas.saved_paper import SavePaperRequest, SavedPaperOut
+from app.schemas.recommendation import RecommendationsResponse
 from app.database import get_db
 from app.models.saved_paper import SavedPaper
+from app.models.search_history import SearchHistory
 from app.models.user import User
 from app.routers.auth import get_current_user
+from app.core.optional_auth import get_optional_user
 
 router = APIRouter(prefix="/papers", tags=["papers"])
 
@@ -22,15 +26,24 @@ def search(
         None,
         description=f"Subset of sources to query. Options: {AVAILABLE_SOURCES}. Omit to search all.",
     ),
+    db: Session = Depends(get_db),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
-    """Search arXiv + Semantic Scholar, merge + de-dupe, then re-rank by
-    TF-IDF relevance to the query. Every result is guaranteed to have a
-    title, authors, abstract, and a link — nothing partial."""
+    """Search arXiv + OpenAlex, merge + de-dupe, then re-rank by TF-IDF
+    relevance to the query. If the caller is logged in, the search is
+    remembered so it can feed their recommendations."""
     result = search_all_sources(q, sources=sources)
     papers = result["papers"]
 
     if not papers:
         raise HTTPException(status_code=502, detail="No complete results from either source — try a different query.")
+
+    if current_user is not None:
+        try:
+            db.add(SearchHistory(user_id=current_user.id, query_text=q.strip()[:300]))
+            db.commit()
+        except Exception:
+            db.rollback()  # never let history logging break a search
 
     ranked = rank_by_query(papers, q)
     return {
@@ -44,14 +57,12 @@ def search(
 @router.post("/related")
 def related(payload: RecommendRequest):
     """Content-based 'related papers': broaden the search around the query
-    across all sources, then rank candidates by similarity to the top hit.
-    (Later: swap this to rank against a specific saved paper's abstract.)"""
+    across all sources, then rank candidates by similarity to the top hit."""
     candidates = search_all_sources(payload.query)["papers"]
 
     if not candidates:
         return {"query": payload.query, "results": []}
 
-    # Treat the top hit as the "anchor" paper, find what's similar to it
     anchor = candidates[0]
     similar = find_similar(anchor, candidates[1:], top_k=payload.top_k)
 
@@ -59,6 +70,51 @@ def related(payload: RecommendRequest):
         "anchor_paper": anchor,
         "results": similar,
     }
+
+
+@router.get("/recommendations", response_model=RecommendationsResponse)
+def get_recommendations(
+    refresh: bool = Query(False, description="Skip the cache and recompute"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Papers the user might like, based on what they saved and searched for."""
+    saved_rows = (
+        db.query(SavedPaper)
+        .filter(SavedPaper.user_id == current_user.id)
+        .order_by(SavedPaper.saved_at.desc(), SavedPaper.id.desc())
+        .limit(20)
+        .all()
+    )
+    saved = [
+        {"id": r.external_id, "title": r.title, "abstract": r.abstract}
+        for r in saved_rows
+    ]
+
+    history_rows = (
+        db.query(SearchHistory.query_text)
+        .filter(SearchHistory.user_id == current_user.id)
+        .order_by(SearchHistory.created_at.desc(), SearchHistory.id.desc())
+        .limit(30)
+        .all()
+    )
+    recent, seen = [], set()
+    for (text,) in history_rows:
+        key = text.strip().lower()
+        if key and key not in seen:
+            seen.add(key)
+            recent.append(text)
+        if len(recent) >= 5:
+            break
+
+    outcome = recommend(saved, recent, use_cache=not refresh)
+    return {
+        "saved_count": len(saved),
+        "recent_queries": recent,
+        "keywords": outcome["keywords"],
+        "results": outcome["results"],
+    }
+
 
 @router.post("/save", response_model=SavedPaperOut, status_code=status.HTTP_201_CREATED)
 def save_paper(
